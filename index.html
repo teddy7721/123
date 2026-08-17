@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>姓名注音字卡產生器（仿原稿版v2）</title>
+<style>
+  :root{
+    --bg:#f3f4f6; --panel:#fff; --ink:#111; --muted:#6b7280; --line:#d1d5db;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  }
+  header{
+    position:sticky; top:0; z-index:10; background:#fff;
+    border-bottom:1px solid #e5e7eb; padding:14px 16px;
+  }
+  header h1{font-size:20px;margin:0}
+  header p{font-size:13px;color:var(--muted);margin:5px 0 0}
+  main{max-width:1120px;margin:auto;padding:16px}
+  .panel{
+    background:var(--panel); border:1px solid #e5e7eb; border-radius:14px;
+    padding:16px; margin-bottom:16px;
+  }
+  label{font-weight:700;font-size:14px}
+  textarea{
+    width:100%; min-height:130px; resize:vertical; margin-top:8px;
+    border:1px solid var(--line); border-radius:10px; padding:12px;
+    font-size:18px; line-height:1.6; outline:none;
+  }
+  textarea:focus,input:focus,select:focus{border-color:#111}
+  .controls{
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-top:12px
+  }
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field span{font-size:12px;color:var(--muted)}
+  select,input[type="number"],input[type="text"]{
+    width:100%; border:1px solid var(--line); border-radius:9px;
+    padding:9px 10px; background:#fff; font-size:14px;
+  }
+  .buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  button{
+    appearance:none;border:0;border-radius:10px;padding:10px 14px;
+    font-size:14px;font-weight:700;cursor:pointer;background:#111;color:#fff;
+  }
+  button.secondary{background:#e5e7eb;color:#111}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .status{font-size:13px;color:var(--muted);margin-top:10px}
+  .error{color:#b91c1c}
+  .name-block{
+    background:#fff;border:1px solid #e5e7eb;border-radius:14px;
+    padding:14px;margin-bottom:14px
+  }
+  .name-title{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin-bottom:12px
+  }
+  .name-title h2{font-size:18px;margin:0}
+  .cards{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px
+  }
+  .card-item{border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fafafa}
+  canvas{width:100%;height:auto;display:block;background:#fff;border-radius:4px}
+  .edit-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:9px}
+  .edit-row button{padding:8px 10px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .empty{text-align:center;color:var(--muted);padding:36px 10px}
+  footer{color:#6b7280;text-align:center;font-size:12px;padding:10px 20px 28px}
+  @media(max-width:840px){
+    .controls{grid-template-columns:1fr 1fr}
+    main{padding:10px}
+    .panel{padding:13px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>姓名注音字卡產生器（仿原稿版 v2）</h1>
+  <p>黑色大字、十字虛線、右側注音欄、聲調符號置右，可大量輸出 PNG</p>
+</header>
+
+<main>
+  <section class="panel">
+    <label for="names">姓名（每行一個）</label>
+    <textarea id="names" placeholder="例如：
+戴宇謙
+黃靖閔
+王小明">戴宇謙</textarea>
+
+    <div class="controls">
+      <div class="field">
+        <span>字體</span>
+        <select id="fontFamily">
+          <option value='DFKai-SB, BiauKai, KaiTi, STKaiti, serif'>楷體（建議）</option>
+          <option value='"Noto Serif TC","PMingLiU","MingLiU",serif'>明體</option>
+          <option value='"Noto Sans TC","Microsoft JhengHei",sans-serif'>黑體</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>圖片尺寸</span>
+        <select id="cardSize">
+          <option value="1200">1200 × 1200</option>
+          <option value="900">900 × 900</option>
+          <option value="1600">1600 × 1600</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>國字大小（%）</span>
+        <input id="charScale" type="number" min="45" max="82" value="66">
+      </div>
+      <div class="field">
+        <span>注音欄寬（%）</span>
+        <input id="zhuyinWidth" type="number" min="15" max="32" value="22">
+      </div>
+      <div class="field">
+        <span>虛線粗細</span>
+        <input id="dashWidth" type="number" min="1" max="10" value="3">
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button id="generateBtn">產生字卡</button>
+      <button id="downloadZipBtn" class="secondary" disabled>全部下載 ZIP</button>
+      <button id="downloadNamesBtn" class="secondary" disabled>每個名字合成一張 PNG</button>
+    </div>
+    <div id="status" class="status">第一次開啟需要網路載入自動注音功能。</div>
+  </section>
+
+  <div id="results"><div class="empty">輸入姓名後按「產生字卡」</div></div>
+</main>
+
+<footer>
+  多音字可能需要人工確認；每張卡下方都可以直接修改注音再下載。
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pinyin-pro/3.28.2/index.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+let generated = [];
+
+const INITIALS = {
+  'b':'ㄅ','p':'ㄆ','m':'ㄇ','f':'ㄈ','d':'ㄉ','t':'ㄊ','n':'ㄋ','l':'ㄌ',
+  'g':'ㄍ','k':'ㄎ','h':'ㄏ','j':'ㄐ','q':'ㄑ','x':'ㄒ',
+  'zh':'ㄓ','ch':'ㄔ','sh':'ㄕ','r':'ㄖ','z':'ㄗ','c':'ㄘ','s':'ㄙ'
+};
+
+const FINALS = {
+  'a':'ㄚ','o':'ㄛ','e':'ㄜ','ê':'ㄝ',
+  'ai':'ㄞ','ei':'ㄟ','ao':'ㄠ','ou':'ㄡ',
+  'an':'ㄢ','en':'ㄣ','ang':'ㄤ','eng':'ㄥ','ong':'ㄨㄥ',
+  'i':'ㄧ','ia':'ㄧㄚ','ie':'ㄧㄝ','iao':'ㄧㄠ','iou':'ㄧㄡ','iu':'ㄧㄡ',
+  'ian':'ㄧㄢ','in':'ㄧㄣ','iang':'ㄧㄤ','ing':'ㄧㄥ','iong':'ㄩㄥ',
+  'u':'ㄨ','ua':'ㄨㄚ','uo':'ㄨㄛ','uai':'ㄨㄞ','uei':'ㄨㄟ','ui':'ㄨㄟ',
+  'uan':'ㄨㄢ','uen':'ㄨㄣ','un':'ㄨㄣ','uang':'ㄨㄤ','ueng':'ㄨㄥ',
+  'ü':'ㄩ','üe':'ㄩㄝ','üan':'ㄩㄢ','ün':'ㄩㄣ',
+  'v':'ㄩ','ve':'ㄩㄝ','van':'ㄩㄢ','vn':'ㄩㄣ',
+  'er':'ㄦ'
+};
+const TONES = {'1':'','2':'ˊ','3':'ˇ','4':'ˋ','5':'˙','0':''};
+const TONE_SET = new Set(['ˊ','ˇ','ˋ','˙']);
+
+function normalizeZeroInitial(s){
+  const map = {
+    'yi':'i','ya':'ia','yo':'io','ye':'ie','yai':'iai','yao':'iao','you':'iou',
+    'yan':'ian','yin':'in','yang':'iang','ying':'ing','yong':'iong',
+    'yu':'ü','yue':'üe','yuan':'üan','yun':'ün',
+    'wu':'u','wa':'ua','wo':'uo','wai':'uai','wei':'uei',
+    'wan':'uan','wen':'uen','wang':'uang','weng':'ueng'
+  };
+  return map[s] || s;
+}
+
+function pinyinSyllableToZhuyin(py){
+  if(!py) return '';
+  py = py.toLowerCase().trim()
+    .replace(/u:/g,'ü')
+    .replace(/[’']/g,'');
+  const m = py.match(/^(.+?)([0-5])?$/);
+  if(!m) return py;
+  let syll = m[1];
+  const tone = m[2] || '1';
+
+  const specials = {'m':'ㄇ','n':'ㄋ','ng':'ㄫ','hm':'ㄏㄇ','hng':'ㄏㄫ'};
+  if(specials[syll]) return specials[syll] + (TONES[tone]||'');
+
+  const apical = {
+    'zhi':'ㄓ','chi':'ㄔ','shi':'ㄕ','ri':'ㄖ',
+    'zi':'ㄗ','ci':'ㄘ','si':'ㄙ'
+  };
+  if(apical[syll]) return apical[syll] + (TONES[tone]||'');
+
+  syll = normalizeZeroInitial(syll);
+
+  let initial = '';
+  let rest = syll;
+  for(const cand of ['zh','ch','sh','b','p','m','f','d','t','n','l','g','k','h','j','q','x','r','z','c','s']){
+    if(syll.startsWith(cand)){
+      initial = cand; rest = syll.slice(cand.length); break;
+    }
+  }
+
+  if(['j','q','x'].includes(initial)){
+    if(rest === 'u') rest = 'ü';
+    else if(rest === 'ue') rest = 'üe';
+    else if(rest === 'uan') rest = 'üan';
+    else if(rest === 'un') rest = 'ün';
+  }
+
+  if(rest === 'iu') rest = 'iou';
+  if(rest === 'ui') rest = 'uei';
+  if(rest === 'un') rest = 'uen';
+
+  const zInitial = INITIALS[initial] || '';
+  const zFinal = FINALS[rest] || '';
+
+  if(!zInitial && !zFinal){
+    return py;
+  }
+  return zInitial + zFinal + (TONES[tone]||'');
+}
+
+function separateTone(zhuyin){
+  const chars = Array.from(zhuyin);
+  const toneChars = chars.filter(c => TONE_SET.has(c));
+  const baseChars = chars.filter(c => !TONE_SET.has(c));
+  return {
+    base: baseChars,
+    tone: toneChars.length ? toneChars[0] : ''
+  };
+}
+
+function getNames(){
+  return $('names').value
+    .split(/\r?\n/)
+    .map(x => x.trim().replace(/\s+/g,''))
+    .filter(Boolean);
+}
+
+function getPinyinArray(name){
+  if(!window.pinyinPro || !window.pinyinPro.pinyin){
+    throw new Error('自動注音元件載入失敗，請確認網路後重新整理。');
+  }
+  return window.pinyinPro.pinyin(name, {
+    type:'array',
+    toneType:'num',
+    surname:'head',
+    traditional:true,
+    toneSandhi:false,
+    nonZh:'removed'
+  });
+}
+
+function drawCrossDashedGuides(ctx, areaW, areaH, dashWidth){
+  ctx.save();
+  ctx.strokeStyle = '#777';
+  ctx.lineWidth = dashWidth;
+  ctx.setLineDash([16, 14]);
+
+  ctx.beginPath();
+  ctx.moveTo(areaW / 2, 0);
+  ctx.lineTo(areaW / 2, areaH);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, areaH / 2);
+  ctx.lineTo(areaW, areaH / 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawCard(canvas, char, zhuyin){
+  const size = parseInt($('cardSize').value,10);
+  const zPct = Math.max(15,Math.min(32,parseFloat($('zhuyinWidth').value)||22));
+  const charPct = Math.max(45,Math.min(82,parseFloat($('charScale').value)||66));
+  const dashWidth = Math.max(1,Math.min(10,parseFloat($('dashWidth').value)||3));
+  const zhW = Math.round(size*zPct/100);
+  const leftW = size-zhW;
+  const border = Math.max(4,Math.round(size*0.006));
+  const family = $('fontFamily').value;
+
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,size,size);
+
+  drawCrossDashedGuides(ctx, leftW, size, dashWidth);
+
+  ctx.strokeStyle='#000';
+  ctx.lineWidth=border;
+  ctx.setLineDash([]);
+  ctx.strokeRect(border/2,border/2,size-border,size-border);
+
+  ctx.beginPath();
+  ctx.moveTo(leftW,0);
+  ctx.lineTo(leftW,size);
+  ctx.stroke();
+
+  ctx.fillStyle='#000';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.font=`${Math.round(size*charPct/100)}px ${family}`;
+  ctx.fillText(char, leftW/2, size*0.515);
+
+  const {base, tone} = separateTone(zhuyin);
+  const n = Math.max(base.length,1);
+  const availableH = size*0.72;
+  const step = Math.min(size*0.18, availableH/n);
+
+  const mainColW = zhW * 0.64;
+  const toneColW = zhW - mainColW;
+
+  const baseFontPx = Math.min(Math.round(mainColW*0.78), Math.round(step*0.86));
+  const toneFontPx = Math.min(Math.round(toneColW*0.85), Math.round(step*0.88));
+
+  const baseX = leftW + mainColW/2;
+  const startY = size/2 - step*(n-1)/2;
+
+  ctx.font=`${baseFontPx}px ${family}`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  base.forEach((s,i)=>ctx.fillText(s, baseX, startY + i*step));
+
+  if(tone){
+    ctx.font=`${toneFontPx}px ${family}`;
+    const toneX = leftW + mainColW + toneColW/2;
+    const toneY = startY + (n>1 ? step*0.2 : 0);
+    ctx.fillText(tone, toneX, toneY);
+  }
+}
+
+function makeCardElement(nameIndex, charIndex, char, zhuyin){
+  const item = document.createElement('div');
+  item.className='card-item';
+
+  const canvas = document.createElement('canvas');
+  drawCard(canvas,char,zhuyin);
+  item.appendChild(canvas);
+
+  const row = document.createElement('div');
+  row.className='edit-row';
+
+  const input = document.createElement('input');
+  input.type='text';
+  input.value=zhuyin;
+  input.setAttribute('aria-label',`${char} 的注音`);
+  input.addEventListener('input',()=>{
+    generated[nameIndex].cards[charIndex].zhuyin=input.value.trim();
+    drawCard(canvas,char,input.value.trim());
+  });
+
+  const dl = document.createElement('button');
+  dl.className='secondary';
+  dl.textContent='下載';
+  dl.addEventListener('click',()=>downloadCanvas(canvas,`${safeName(generated[nameIndex].name)}_${charIndex+1}_${safeName(char)}.png`));
+
+  row.append(input,dl);
+  item.appendChild(row);
+
+  const hint=document.createElement('div');
+  hint.className='hint';
+  hint.textContent=`${char}｜聲調符號會顯示在右邊`;
+  item.appendChild(hint);
+
+  generated[nameIndex].cards[charIndex].canvas=canvas;
+  return item;
+}
+
+function safeName(s){
+  return s.replace(/[\\/:*?"<>|]/g,'_');
+}
+
+function downloadBlob(blob, filename){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+function canvasBlob(canvas){
+  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+}
+
+async function downloadCanvas(canvas, filename){
+  const blob=await canvasBlob(canvas);
+  downloadBlob(blob,filename);
+}
+
+async function generate(){
+  const names=getNames();
+  const results=$('results');
+  results.innerHTML='';
+  generated=[];
+
+  if(!names.length){
+    results.innerHTML='<div class="empty">請先輸入至少一個姓名。</div>';
+    return;
+  }
+
+  try{
+    $('status').className='status';
+    $('status').textContent='正在產生…';
+
+    names.forEach((name,nameIndex)=>{
+      const chars=Array.from(name).filter(c=>/\p{Script=Han}/u.test(c));
+      const pinyins=getPinyinArray(name);
+
+      const block=document.createElement('section');
+      block.className='name-block';
+      const title=document.createElement('div');
+      title.className='name-title';
+      title.innerHTML=`<h2>${escapeHtml(name)}</h2><span class="hint">${chars.length} 個字</span>`;
+      block.appendChild(title);
+
+      const cardsWrap=document.createElement('div');
+      cardsWrap.className='cards';
+
+      generated.push({name,cards:[]});
+
+      chars.forEach((char,charIndex)=>{
+        const py=pinyins[charIndex] || '';
+        const zy=pinyinSyllableToZhuyin(py);
+        generated[nameIndex].cards.push({char,zhuyin:zy,canvas:null});
+        cardsWrap.appendChild(makeCardElement(nameIndex,charIndex,char,zy));
+      });
+
+      block.appendChild(cardsWrap);
+      results.appendChild(block);
+    });
+
+    $('downloadZipBtn').disabled=false;
+    $('downloadNamesBtn').disabled=false;
+    $('status').textContent=`完成：${names.length} 個姓名，共 ${generated.reduce((a,n)=>a+n.cards.length,0)} 張字卡。請先確認多音字。`;
+  }catch(err){
+    results.innerHTML='<div class="empty error">'+escapeHtml(err.message)+'</div>';
+    $('status').className='status error';
+    $('status').textContent=err.message;
+    $('downloadZipBtn').disabled=true;
+    $('downloadNamesBtn').disabled=true;
+  }
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+
+async function downloadAllZip(){
+  if(!generated.length) return;
+  if(!window.JSZip){
+    alert('ZIP 元件尚未載入，請確認網路後重新整理。');
+    return;
+  }
+  const btn=$('downloadZipBtn');
+  btn.disabled=true; btn.textContent='打包中…';
+  try{
+    const zip=new JSZip();
+    for(const person of generated){
+      const folder=zip.folder(safeName(person.name));
+      for(let i=0;i<person.cards.length;i++){
+        const c=person.cards[i];
+        const blob=await canvasBlob(c.canvas);
+        folder.file(`${i+1}_${safeName(c.char)}.png`,blob);
+      }
+    }
+    const out=await zip.generateAsync({type:'blob'});
+    downloadBlob(out,'姓名注音字卡_仿原稿版_v2.zip');
+  }finally{
+    btn.disabled=false; btn.textContent='全部下載 ZIP';
+  }
+}
+
+async function combineName(person){
+  const size=parseInt($('cardSize').value,10);
+  const gap=Math.round(size*0.04);
+  const count=person.cards.length;
+  const out=document.createElement('canvas');
+  out.width=size*count+gap*(count-1);
+  out.height=size;
+  const ctx=out.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
+  person.cards.forEach((c,i)=>{
+    ctx.drawImage(c.canvas,i*(size+gap),0);
+  });
+  return out;
+}
+
+async function downloadNameSheets(){
+  if(!generated.length) return;
+  const btn=$('downloadNamesBtn');
+  btn.disabled=true; btn.textContent='產生中…';
+  try{
+    if(generated.length===1){
+      const canvas=await combineName(generated[0]);
+      await downloadCanvas(canvas,`${safeName(generated[0].name)}_注音字卡_仿原稿版_v2.png`);
+    }else{
+      if(!window.JSZip){
+        alert('ZIP 元件尚未載入，請確認網路後重新整理。');
+        return;
+      }
+      const zip=new JSZip();
+      for(const person of generated){
+        const canvas=await combineName(person);
+        const blob=await canvasBlob(canvas);
+        zip.file(`${safeName(person.name)}_注音字卡.png`,blob);
+      }
+      const out=await zip.generateAsync({type:'blob'});
+      downloadBlob(out,'姓名合併字卡_仿原稿版_v2.zip');
+    }
+  }finally{
+    btn.disabled=false; btn.textContent='每個名字合成一張 PNG';
+  }
+}
+
+$('generateBtn').addEventListener('click',generate);
+$('downloadZipBtn').addEventListener('click',downloadAllZip);
+$('downloadNamesBtn').addEventListener('click',downloadNameSheets);
+
+['fontFamily','cardSize','charScale','zhuyinWidth','dashWidth'].forEach(id=>{
+  $(id).addEventListener('change',()=>{
+    generated.forEach(person=>person.cards.forEach(c=>drawCard(c.canvas,c.char,c.zhuyin)));
+  });
+});
+
+window.addEventListener('load',()=>{
+  setTimeout(generate,150);
+});
+</script>
+</body>
+</html>
